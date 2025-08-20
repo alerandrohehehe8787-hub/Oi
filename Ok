@@ -1,0 +1,272 @@
+import React, { useMemo, useState } from "react"; import { motion } from "framer-motion"; import { BookOpen, Search, Plus, Star, Clock, Tag, Filter, Sparkles, X } from "lucide-react"; import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"; import { Button } from "@/components/ui/button"; import { Input } from "@/components/ui/input"; import { Badge } from "@/components/ui/badge"; import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, } from "@/components/ui/dialog"; import { Textarea } from "@/components/ui/textarea"; import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, } from "@/components/ui/select";
+
+// ===== Tipos ===== interface Story { id: string; title: string; author: string; genre: string; tags: string[]; synopsis: string; content: string; createdAt: string; // ISO date minutes: number; // tempo de leitura rating: number; // 0-5 likes: number; // curtidas }
+
+// ===== Dados de exemplo ===== const initialStories: Story[] = [ { id: "1", title: "A Cidade que Sonhava", author: "L. Andrade", genre: "Fantasia", tags: ["sonhos", "mistério", "aventura"], synopsis: "Em uma metrópole onde os prédios sussurram, uma mensageira descobre portas que levam a sonhos esquecidos.", content: "As ruas tilintavam como sinos. Ninguém percebia, exceto Malu. Desde pequena, ela escutava o zumbido dos arranha-céus quando a lua encostava no vidro...", createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(), minutes: 7, rating: 4.4, likes: 128, }, { id: "2", title: "Circuito de Areia", author: "R. Kenji", genre: "Ficção Científica", tags: ["cyberpunk", "corrida", "deserto"], synopsis: "Pilotos hackeiam dunas inteligentes enquanto disputam a última corrida da Terra.", content: "A areia aprendeu. Era o que diziam os postos nas bordas da Zona. Lina baixou os óculos e viu o mar granular respirar...", createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 12).toISOString(), minutes: 12, rating: 4.9, likes: 392, }, { id: "3", title: "Cartas para o Inverno", author: "C. Moura", genre: "Drama", tags: ["amizade", "memórias"], synopsis: "Duas amigas reencontram uma promessa antiga quando a primeira neve cai em uma cidade tropical.", content: "Não era neve de verdade, mas a cidade insistia em chamar de inverno. E foi no primeiro papel picado que Julinha encontrou a carta...", createdAt: new Date(Date.now() - 1000 * 60 * 60 * 8).toISOString(), minutes: 9, rating: 4.2, likes: 76, }, ];
+
+// ===== Componentes auxiliares ===== function Stars({ value }: { value: number }) { const stars = Array.from({ length: 5 }, (_, i) => i + 1); return ( <div className="flex items-center gap-1" aria-label={Nota ${value.toFixed(1)} de 5}> {stars.map((s) => ( <Star key={s} className={h-4 w-4 ${s <= Math.round(value) ? "fill-current" : ""}} /> ))} <span className="text-xs ml-1 text-muted-foreground">{value.toFixed(1)}</span> </div> ); }
+
+function TagList({ tags }: { tags: string[] }) { return ( <div className="flex flex-wrap gap-2"> {tags.map((t) => ( <Badge key={t} variant="secondary" className="rounded-full px-3 py-1"> <Tag className="h-3 w-3 mr-1" /> {t} </Badge> ))} </div> ); }
+
+// ===== Página Principal ===== export default function BibliotecaDeHistorias() { const [stories, setStories] = useState<Story[]>(initialStories); const [query, setQuery] = useState(""); const [genre, setGenre] = useState<string | undefined>(undefined); const [sortBy, setSortBy] = useState("recentes"); const [tagFilter, setTagFilter] = useState(""); const [readingStory, setReadingStory] = useState<Story | null>(null);
+
+const genres = useMemo( () => Array.from(new Set(["Todos", ...stories.map((s) => s.genre)])), [stories] );
+
+const filtered = useMemo(() => { let list = stories.filter((s) => { const q = query.trim().toLowerCase(); const hasQuery = !q || s.title.toLowerCase().includes(q) || s.author.toLowerCase().includes(q) || s.synopsis.toLowerCase().includes(q) || s.tags.join(" ").toLowerCase().includes(q); const genreOk = !genre || genre === "Todos" || s.genre === genre; const tagOk = !tagFilter.trim() || s.tags.some((t) => t.toLowerCase().includes(tagFilter.toLowerCase())); return hasQuery && genreOk && tagOk; });
+
+switch (sortBy) {
+  case "recentes":
+    list = list.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+    break;
+  case "populares":
+    list = list.sort((a, b) => b.likes - a.likes);
+    break;
+  case "avaliacao":
+    list = list.sort((a, b) => b.rating - a.rating);
+    break;
+  case "curtas":
+    list = list.sort((a, b) => a.minutes - b.minutes);
+    break;
+  case "longas":
+    list = list.sort((a, b) => b.minutes - a.minutes);
+    break;
+  default:
+    break;
+}
+
+return list;
+
+}, [stories, query, genre, sortBy, tagFilter]);
+
+function handleAddStory(data: Omit<Story, "id" | "createdAt" | "likes" | "rating">) { const id = crypto.randomUUID(); const createdAt = new Date().toISOString(); const newStory: Story = { id, createdAt, likes: 0, rating: 0, ...data, }; setStories((prev) => [newStory, ...prev]); }
+
+function likeStory(id: string) { setStories((prev) => prev.map((s) => (s.id === id ? { ...s, likes: s.likes + 1 } : s))); }
+
+return ( <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 text-foreground"> {/* Header */} <header className="sticky top-0 z-30 backdrop-blur supports-[backdrop-filter]:bg-background/70 border-b"> <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between"> <div className="flex items-center gap-3"> <div className="p-2 rounded-2xl bg-primary/10"> <Sparkles className="h-6 w-6" /> </div> <div> <h1 className="text-2xl font-bold leading-none">Biblioteca de Histórias</h1> <p className="text-sm text-muted-foreground">Leia, crie e organize suas narrativas favoritas.</p> </div> </div> <CreateStory onCreate={handleAddStory} /> </div> </header>
+
+{/* Filtros */}
+  <section className="max-w-6xl mx-auto px-4 py-6">
+    <div className="grid md:grid-cols-4 gap-3 items-stretch">
+      <div className="md:col-span-2 flex items-center gap-2">
+        <div className="relative w-full">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" />
+          <Input
+            placeholder="Buscar por título, autor, tag..."
+            className="pl-9"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      </div>
+      <Select onValueChange={setGenre} value={genre}>
+        <SelectTrigger className="w-full">
+          <Filter className="h-4 w-4 mr-2" />
+          <SelectValue placeholder="Gênero" />
+        </SelectTrigger>
+        <SelectContent>
+          {genres.map((g) => (
+            <SelectItem key={g} value={g === "Todos" ? undefined : g}>
+              {g}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select onValueChange={setSortBy} value={sortBy}>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Ordenar por" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="recentes">Mais recentes</SelectItem>
+          <SelectItem value="populares">Mais populares</SelectItem>
+          <SelectItem value="avaliacao">Melhor avaliação</SelectItem>
+          <SelectItem value="curtas">Mais curtas</SelectItem>
+          <SelectItem value="longas">Mais longas</SelectItem>
+        </SelectContent>
+      </Select>
+      <div className="md:col-span-4">
+        <Input
+          placeholder="Filtrar por tag (ex.: mistério)"
+          value={tagFilter}
+          onChange={(e) => setTagFilter(e.target.value)}
+        />
+      </div>
+    </div>
+  </section>
+
+  {/* Lista de histórias */}
+  <main className="max-w-6xl mx-auto px-4 pb-16">
+    {filtered.length === 0 ? (
+      <EmptyState />
+    ) : (
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filtered.map((story, idx) => (
+          <motion.div
+            key={story.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: idx * 0.03 }}
+          >
+            <Card className="h-full flex flex-col rounded-2xl">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg leading-tight">
+                  <div className="flex items-start justify-between gap-2">
+                    <span>{story.title}</span>
+                    <Stars value={story.rating} />
+                  </div>
+                </CardTitle>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <BookOpen className="h-4 w-4" />
+                  <span>{story.author}</span>
+                  <span>•</span>
+                  <span>{story.genre}</span>
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col gap-3">
+                <TagList tags={story.tags} />
+                <p className="text-sm text-muted-foreground line-clamp-3">{story.synopsis}</p>
+                <div className="mt-auto flex items-center justify-between text-sm text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4" />
+                    <span>{story.minutes} min</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5">{story.likes} ❤</span>
+                    <span>{new Date(story.createdAt).toLocaleDateString()}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-2">
+                  <Button size="sm" onClick={() => setReadingStory(story)}>Ler</Button>
+                  <Button size="sm" variant="secondary" onClick={() => likeStory(story.id)}>Curtir</Button>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </div>
+    )}
+  </main>
+
+  {/* Dialog de leitura */}
+  <Dialog open={!!readingStory} onOpenChange={() => setReadingStory(null)}>
+    <DialogContent className="max-w-3xl">
+      <DialogHeader>
+        <DialogTitle>{readingStory?.title}</DialogTitle>
+        <DialogDescription className="flex items-center gap-2">
+          <BookOpen className="h-4 w-4" />
+          <span>{readingStory?.author}</span>
+          <span>•</span>
+          <span>{readingStory?.genre}</span>
+          <span>•</span>
+          <Clock className="h-4 w-4" />
+          <span>{readingStory?.minutes} min</span>
+        </DialogDescription>
+      </DialogHeader>
+      <div className="prose prose-sm max-w-none dark:prose-invert">
+        <p className="whitespace-pre-wrap leading-relaxed">
+          {readingStory?.content}
+        </p>
+      </div>
+      <DialogFooter>
+        <Button variant="secondary" onClick={() => setReadingStory(null)}>
+          Fechar
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+
+  {/* Rodapé */}
+  <footer className="border-t">
+    <div className="max-w-6xl mx-auto px-4 py-10 text-sm text-muted-foreground flex flex-col sm:flex-row items-center justify-between gap-2">
+      <p>© {new Date().getFullYear()} Biblioteca de Histórias.</p>
+      <p>Feito com React, Tailwind e shadcn/ui.</p>
+    </div>
+  </footer>
+</div>
+
+); }
+
+// ===== Estados Vazios ===== function EmptyState() { return ( <div className="border rounded-2xl p-10 text-center"> <BookOpen className="mx-auto h-10 w-10 mb-3" /> <h3 className="text-lg font-semibold mb-1">Nada encontrado</h3> <p className="text-sm text-muted-foreground"> Ajuste os filtros ou crie sua primeira história. </p> </div> ); }
+
+// ===== Criar História ===== function CreateStory({ onCreate }: { onCreate: (s: Omit<Story, "id" | "createdAt" | "likes" | "rating">) => void }) { const [open, setOpen] = useState(false); const [title, setTitle] = useState(""); const [author, setAuthor] = useState(""); const [genre, setGenre] = useState(""); const [tags, setTags] = useState<string[]>([]); const [tagInput, setTagInput] = useState(""); const [synopsis, setSynopsis] = useState(""); const [content, setContent] = useState(""); const [minutes, setMinutes] = useState<number>(5);
+
+function addTag() { const t = tagInput.trim(); if (!t) return; if (tags.includes(t)) return; setTags((prev) => [...prev, t]); setTagInput(""); }
+
+function removeTag(t: string) { setTags((prev) => prev.filter((x) => x !== t)); }
+
+function reset() { setTitle(""); setAuthor(""); setGenre(""); setTags([]); setTagInput(""); setSynopsis(""); setContent(""); setMinutes(5); }
+
+function submit() { if (!title || !author || !genre || !synopsis || !content) return; onCreate({ title, author, genre, tags, synopsis, content, minutes }); reset(); setOpen(false); }
+
+return ( <Dialog open={open} onOpenChange={setOpen}> <DialogTrigger asChild> <Button className="rounded-2xl"> <Plus className="h-4 w-4 mr-2" /> Nova História </Button> </DialogTrigger> <DialogContent className="max-w-2xl"> <DialogHeader> <DialogTitle>Criar nova história</DialogTitle> <DialogDescription>Preencha os campos abaixo e publique sua narrativa.</DialogDescription> </DialogHeader>
+
+<div className="grid gap-3">
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label className="text-sm font-medium">Título</label>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: O Jardim Azul" />
+        </div>
+        <div>
+          <label className="text-sm font-medium">Autor(a)</label>
+          <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Seu nome" />
+        </div>
+        <div>
+          <label className="text-sm font-medium">Gênero</label>
+          <Input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="Ex.: Fantasia, Drama" />
+        </div>
+        <div>
+          <label className="text-sm font-medium">Tempo de leitura (min)</label>
+          <Input
+            type="number"
+            min={1}
+            max={120}
+            value={minutes}
+            onChange={(e) => setMinutes(parseInt(e.target.value || "5", 10))}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="text-sm font-medium">Tags</label>
+        <div className="flex gap-2">
+          <Input
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+            placeholder="Digite uma tag e clique em +"
+          />
+          <Button type="button" variant="secondary" onClick={addTag}>+</Button>
+        </div>
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {tags.map((t) => (
+              <Badge key={t} variant="secondary" className="rounded-full px-3 py-1">
+                {t}
+                <Button variant="ghost" size="icon" onClick={() => removeTag(t)} className="h-5 w-5 ml-1 p-0">
+                  <X className="h-3 w-3" />
+                </Button>
+              </Badge>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className="text-sm font-medium">Sinopse</label>
+        <Textarea value={synopsis} onChange={(e) => setSynopsis(e.target.value)} rows={3} />
+      </div>
+      <div>
+        <label className="text-sm font-medium">Conteúdo</label>
+        <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={8} />
+      </div>
+    </div>
+
+    <DialogFooter className="gap-2">
+      <Button variant="secondary" onClick={() => setOpen(false)}>Cancelar</Button>
+      <Button onClick={submit}>
+        <Plus className="h-4 w-4 mr-2" /> Publicar
+      </Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
+
+); }
+
